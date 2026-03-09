@@ -47,6 +47,7 @@ export default function App() {
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>('meanAccG');
   const [processing, setProcessing] = useState(false);
   const [rawSeconds, setRawSeconds] = useState<ProcessedSecond[]>([]);
+  const [hoveredTime, setHoveredTime] = useState<number | null>(null);
 
   const hasAccData = rideData ? rideData.ride.accSamples.length > 0 : false;
   const hasHRData = rideData ? rideData.ride.heartRateSamples.length > 0 : false;
@@ -126,7 +127,7 @@ export default function App() {
             {/* Map */}
             <div className="flex-1 min-h-0 p-3 pb-1.5">
               <div className="h-full rounded-xl overflow-hidden border border-slate-700">
-                <MapView seconds={seconds} />
+                <MapView seconds={seconds} hoveredTime={hoveredTime} />
               </div>
             </div>
             {/* Chart */}
@@ -138,6 +139,7 @@ export default function App() {
                   onMetricChange={setSelectedMetric}
                   hasAccData={hasAccData}
                   hasHRData={hasHRData}
+                  onHoverTime={setHoveredTime}
                 />
               </div>
             </div>

@@ -12,12 +12,14 @@ const GAIT_COLOR: Record<Gait, string> = {
 
 interface Props {
   seconds: ProcessedSecond[];
+  hoveredTime?: number | null;
 }
 
-export default function MapView({ seconds }: Props) {
+export default function MapView({ seconds, hoveredTime }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const hoverMarkerRef = useRef<L.CircleMarker | null>(null);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -79,6 +81,42 @@ export default function MapView({ seconds }: Props) {
     const allCoords = gpsPoints.map(s => [s.lat!, s.lon!] as [number, number]);
     map.fitBounds(L.latLngBounds(allCoords), { padding: [24, 24] });
   }, [seconds]);
+
+  // Hover marker: show position on map when chart is hovered
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (hoveredTime == null) {
+      hoverMarkerRef.current?.remove();
+      hoverMarkerRef.current = null;
+      return;
+    }
+
+    // Find the GPS point closest in time to hoveredTime
+    const gpsPoints = seconds.filter(s => s.lat !== null && s.lon !== null);
+    if (gpsPoints.length === 0) return;
+
+    let closest = gpsPoints[0];
+    let minDiff = Math.abs(gpsPoints[0].t - hoveredTime);
+    for (const s of gpsPoints) {
+      const diff = Math.abs(s.t - hoveredTime);
+      if (diff < minDiff) { minDiff = diff; closest = s; }
+    }
+
+    const latlng: L.LatLngExpression = [closest.lat!, closest.lon!];
+    if (hoverMarkerRef.current) {
+      hoverMarkerRef.current.setLatLng(latlng);
+    } else {
+      hoverMarkerRef.current = L.circleMarker(latlng, {
+        radius: 8,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#60a5fa',
+        fillOpacity: 1,
+      }).addTo(map);
+    }
+  }, [hoveredTime, seconds]);
 
   return (
     <div className="relative w-full h-full">

@@ -56,9 +56,10 @@ interface Props {
   onMetricChange: (m: MetricKey) => void;
   hasAccData: boolean;
   hasHRData: boolean;
+  onHoverTime?: (t: number | null) => void;
 }
 
-export default function MetricChart({ seconds, selectedMetric, onMetricChange, hasAccData, hasHRData }: Props) {
+export default function MetricChart({ seconds, selectedMetric, onMetricChange, hasAccData, hasHRData, onHoverTime }: Props) {
   const availableMetrics = (Object.keys(METRIC_LABELS) as MetricKey[]).filter(k =>
     ACC_METRICS.has(k) ? hasAccData : hasHRData
   );
@@ -100,7 +101,16 @@ export default function MetricChart({ seconds, selectedMetric, onMetricChange, h
 
       <div className="flex-1 min-h-0">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 4, right: 8, bottom: 20, left: 10 }}>
+          <ComposedChart
+            data={chartData}
+            margin={{ top: 4, right: 8, bottom: 20, left: 10 }}
+            onMouseMove={(state) => {
+              if (onHoverTime && state.isTooltipActive && state.activeLabel != null) {
+                onHoverTime(Number(state.activeLabel));
+              }
+            }}
+            onMouseLeave={() => onHoverTime?.(null)}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis
               dataKey="t"
