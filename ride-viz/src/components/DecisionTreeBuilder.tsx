@@ -18,9 +18,13 @@ const DEFAULT_THRESHOLDS: Record<MetricKey, [number, number, number]> = {
   heartRate: [40,   60,   90],
 };
 
+const ACC_METRICS = new Set<MetricKey>(['meanAccG', 'accX', 'accY', 'accZ', 'stepFreq']);
+
 interface Props {
   config: DecisionTreeConfig;
   onChange: (config: DecisionTreeConfig) => void;
+  hasAccData: boolean;
+  hasHRData: boolean;
 }
 
 function ThresholdInput({
@@ -43,20 +47,24 @@ function ThresholdInput({
   );
 }
 
-function RuleRow({ rule, onChange }: { rule: DecisionRule; onChange: (r: DecisionRule) => void }) {
+function RuleRow({ rule, onChange, dataAvailable }: { rule: DecisionRule; onChange: (r: DecisionRule) => void; dataAvailable: boolean }) {
   const step = rule.metric === 'heartRate' ? 1 : 0.01;
+  const disabled = !dataAvailable;
+  const effectiveEnabled = disabled ? false : rule.enabled;
   return (
-    <tr className="border-b border-slate-700/50 hover:bg-slate-700/20">
+    <tr className={`border-b border-slate-700/50 ${disabled ? 'opacity-40' : 'hover:bg-slate-700/20'}`}>
       <td className="py-2 px-2">
         <input
           type="checkbox"
-          checked={rule.enabled}
+          checked={effectiveEnabled}
+          disabled={disabled}
           onChange={e => onChange({ ...rule, enabled: e.target.checked })}
-          className="accent-blue-500 w-4 h-4"
+          className="accent-blue-500 w-4 h-4 disabled:cursor-not-allowed"
         />
       </td>
-      <td className={`py-2 px-2 text-sm font-medium ${rule.enabled ? 'text-white' : 'text-slate-500'}`}>
+      <td className={`py-2 px-2 text-sm font-medium ${effectiveEnabled ? 'text-white' : 'text-slate-500'}`}>
         {METRIC_LABELS[rule.metric]}
+        {disabled && <span className="ml-1 text-xs text-slate-600">(no data)</span>}
       </td>
       <td className="py-2 px-2">
         <ThresholdInput
@@ -98,11 +106,15 @@ export function defaultDecisionTreeConfig(): DecisionTreeConfig {
   };
 }
 
-export default function DecisionTreeBuilder({ config, onChange }: Props) {
+export default function DecisionTreeBuilder({ config, onChange, hasAccData, hasHRData }: Props) {
   function updateRule(index: number, rule: DecisionRule) {
     const rules = [...config.rules];
     rules[index] = rule;
     onChange({ ...config, rules });
+  }
+
+  function isDataAvailable(metric: MetricKey): boolean {
+    return ACC_METRICS.has(metric) ? hasAccData : hasHRData;
   }
 
   return (
@@ -134,7 +146,7 @@ export default function DecisionTreeBuilder({ config, onChange }: Props) {
           </thead>
           <tbody>
             {config.rules.map((rule, i) => (
-              <RuleRow key={rule.metric} rule={rule} onChange={r => updateRule(i, r)} />
+              <RuleRow key={rule.metric} rule={rule} onChange={r => updateRule(i, r)} dataAvailable={isDataAvailable(rule.metric)} />
             ))}
           </tbody>
         </table>

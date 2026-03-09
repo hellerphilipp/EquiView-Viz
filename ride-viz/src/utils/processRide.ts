@@ -1,4 +1,4 @@
-import type { RideExport, ProcessedSecond, Gait, DecisionTreeConfig } from '../types';
+import type { RideExport, RideSnapshot, ProcessedSecond, Gait, DecisionTreeConfig } from '../types';
 import { lowPassFilter, dominantFrequency } from './dsp';
 
 const ACC_SAMPLE_RATE = 100; // Hz – as specified by user
@@ -16,7 +16,7 @@ export function processRide(data: RideExport): ProcessedSecond[] {
   const startMs = new Date(ride.startTime).getTime();
 
   const accSamples = ride.accSamples;
-  if (accSamples.length === 0) return [];
+  if (accSamples.length === 0) return buildFromGPS(ride, startMs);
 
   // --- Step 1: compute magnitude in G for each sample ---
   const magRaw = accSamples.map(s =>
@@ -119,6 +119,68 @@ export function processRide(data: RideExport): ProcessedSecond[] {
   return seconds;
 }
 
+function buildFromGPS(ride: RideSnapshot, startMs: number): ProcessedSecond[] {
+  if (ride.gpsSamples.length === 0) return [];
+
+  const gpsTsMs = ride.gpsSamples.map(g => new Date(g.timestamp).getTime() - startMs);
+  const endMs = ride.endTime
+    ? new Date(ride.endTime).getTime() - startMs
+    : gpsTsMs[gpsTsMs.length - 1];
+  const totalSeconds = Math.ceil(endMs / 1000);
+
+  const seconds: ProcessedSecond[] = [];
+
+  for (let sec = 0; sec < totalSeconds; sec++) {
+    const tStart = sec * 1000;
+    const midTsMs = tStart + 500;
+
+    // GPS: nearest sample within ±5s
+    let lat: number | null = null;
+    let lon: number | null = null;
+    let speed: number | null = null;
+    let minGpsDt = Infinity;
+    for (const g of ride.gpsSamples) {
+      const gMs = new Date(g.timestamp).getTime() - startMs;
+      const dt = Math.abs(gMs - midTsMs);
+      if (dt < 5000 && dt < minGpsDt) {
+        minGpsDt = dt;
+        lat = g.latitude;
+        lon = g.longitude;
+        speed = g.speed;
+      }
+    }
+
+    // HR: nearest sample within ±2s
+    let heartRate: number | null = null;
+    let minHrDt = Infinity;
+    for (const hr of ride.heartRateSamples) {
+      const hrMs = new Date(hr.timestamp).getTime() - startMs;
+      const dt = Math.abs(hrMs - midTsMs);
+      if (dt < 2000 && dt < minHrDt) {
+        minHrDt = dt;
+        heartRate = hr.bpm;
+      }
+    }
+
+    seconds.push({
+      t: sec,
+      timestamp: new Date(startMs + midTsMs),
+      meanAccG: null,
+      accX: null,
+      accY: null,
+      accZ: null,
+      stepFreq: null,
+      heartRate,
+      speed,
+      gait: 'stand',
+      lat,
+      lon,
+    });
+  }
+
+  return seconds;
+}
+
 export function applyDecisionTree(
   seconds: ProcessedSecond[],
   config: DecisionTreeConfig,
@@ -159,9 +221,9 @@ function detectGait(s: ProcessedSecond, config: DecisionTreeConfig): Gait {
 function getMetricValue(s: ProcessedSecond, metric: string): number | null {
   switch (metric) {
     case 'meanAccG': return s.meanAccG;
-    case 'accX': return Math.abs(s.accX);
-    case 'accY': return Math.abs(s.accY);
-    case 'accZ': return Math.abs(s.accZ);
+    case 'accX': return s.accX !== null ? Math.abs(s.accX) : null;
+    case 'accY': return s.accY !== null ? Math.abs(s.accY) : null;
+    case 'accZ': return s.accZ !== null ? Math.abs(s.accZ) : null;
     case 'stepFreq': return s.stepFreq;
     case 'heartRate': return s.heartRate;
     default: return null;

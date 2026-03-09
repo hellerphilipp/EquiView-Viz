@@ -48,6 +48,22 @@ export default function App() {
   const [processing, setProcessing] = useState(false);
   const [rawSeconds, setRawSeconds] = useState<ProcessedSecond[]>([]);
 
+  const hasAccData = rideData ? rideData.ride.accSamples.length > 0 : false;
+  const hasHRData = rideData ? rideData.ride.heartRateSamples.length > 0 : false;
+  const hasGPS = rideData ? rideData.ride.gpsSamples.length > 0 : false;
+
+  // When a new ride is loaded without acc data, switch away from acc metrics
+  useEffect(() => {
+    if (!rideData) return;
+    if (!hasAccData) {
+      const accMetrics: MetricKey[] = ['meanAccG', 'accX', 'accY', 'accZ', 'stepFreq'];
+      if (accMetrics.includes(selectedMetric)) {
+        setSelectedMetric(hasHRData ? 'heartRate' : 'meanAccG');
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rideData]);
+
   useEffect(() => {
     if (!rideData) return;
     setProcessing(true);
@@ -103,7 +119,7 @@ export default function App() {
         </div>
       )}
 
-      {!processing && seconds.length > 0 && (
+      {!processing && (seconds.length > 0 || hasGPS) && (
         <div className="flex flex-1 overflow-hidden gap-0">
           {/* Left column: map + chart */}
           <div className="flex flex-col flex-1 overflow-hidden gap-0 min-w-0">
@@ -120,6 +136,8 @@ export default function App() {
                   seconds={seconds}
                   selectedMetric={selectedMetric}
                   onMetricChange={setSelectedMetric}
+                  hasAccData={hasAccData}
+                  hasHRData={hasHRData}
                 />
               </div>
             </div>
@@ -133,15 +151,20 @@ export default function App() {
             </div>
             {/* Decision tree */}
             <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
-              <DecisionTreeBuilder config={dtConfig} onChange={setDtConfig} />
+              <DecisionTreeBuilder
+                config={dtConfig}
+                onChange={setDtConfig}
+                hasAccData={hasAccData}
+                hasHRData={hasHRData}
+              />
             </div>
           </div>
         </div>
       )}
 
-      {!processing && seconds.length === 0 && rideData && (
+      {!processing && seconds.length === 0 && !hasGPS && rideData && (
         <div className="flex items-center justify-center flex-1 text-slate-400">
-          No accelerometer data found in this ride export.
+          No GPS or accelerometer data found in this ride export.
         </div>
       )}
     </div>

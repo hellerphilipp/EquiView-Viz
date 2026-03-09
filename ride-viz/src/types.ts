@@ -57,15 +57,15 @@ export interface RideExport {
 
 /** One second of processed data */
 export interface ProcessedSecond {
-  t: number;           // seconds from ride start
+  t: number;                // seconds from ride start
   timestamp: Date;
-  meanAccG: number;    // mean magnitude in G
-  accX: number;        // mean X in G
-  accY: number;        // mean Y in G
-  accZ: number;        // mean Z in G
-  stepFreq: number;    // dominant frequency in Hz
+  meanAccG: number | null;  // mean magnitude in G (null if no acc data)
+  accX: number | null;      // mean X in G (null if no acc data)
+  accY: number | null;      // mean Y in G (null if no acc data)
+  accZ: number | null;      // mean Z in G (null if no acc data)
+  stepFreq: number | null;  // dominant frequency in Hz (null if no acc data)
   heartRate: number | null;
-  speed: number | null; // m/s from GPS
+  speed: number | null;     // m/s from GPS
   gait: Gait;
   lat: number | null;
   lon: number | null;

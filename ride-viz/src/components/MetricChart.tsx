@@ -48,13 +48,29 @@ function buildGaitSpans(seconds: ProcessedSecond[]): GaitSpan[] {
   return spans;
 }
 
+const ACC_METRICS = new Set<MetricKey>(['meanAccG', 'accX', 'accY', 'accZ', 'stepFreq']);
+
 interface Props {
   seconds: ProcessedSecond[];
   selectedMetric: MetricKey;
   onMetricChange: (m: MetricKey) => void;
+  hasAccData: boolean;
+  hasHRData: boolean;
 }
 
-export default function MetricChart({ seconds, selectedMetric, onMetricChange }: Props) {
+export default function MetricChart({ seconds, selectedMetric, onMetricChange, hasAccData, hasHRData }: Props) {
+  const availableMetrics = (Object.keys(METRIC_LABELS) as MetricKey[]).filter(k =>
+    ACC_METRICS.has(k) ? hasAccData : hasHRData
+  );
+
+  if (availableMetrics.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full text-slate-400 text-sm">
+        No sensor data — map view only
+      </div>
+    );
+  }
+
   const spans = buildGaitSpans(seconds);
 
   const chartData = seconds.map(s => ({
@@ -76,8 +92,8 @@ export default function MetricChart({ seconds, selectedMetric, onMetricChange }:
           onChange={e => onMetricChange(e.target.value as MetricKey)}
           className="bg-slate-700 border border-slate-600 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
-          {(Object.entries(METRIC_LABELS) as [MetricKey, string][]).map(([k, label]) => (
-            <option key={k} value={k}>{label}</option>
+          {availableMetrics.map(k => (
+            <option key={k} value={k}>{METRIC_LABELS[k]}</option>
           ))}
         </select>
       </div>
